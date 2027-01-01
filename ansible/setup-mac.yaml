@@ -1,0 +1,45 @@
+- name: Set up a Mac for the url-shortener project
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    repo_url: https://github.com/loki1205/devops-practice.git
+    project_dir: "{{ lookup('env', 'HOME') }}/projects/url-shortener"
+    brew_packages:
+      - colima
+      - docker
+      - docker-compose
+      - docker-buildx
+      - kubectl
+      - helm
+      - node
+      - gh
+      - shellcheck
+      - hashicorp/tap/terraform
+
+  tasks:
+    - name: Add the HashiCorp tap
+      community.general.homebrew_tap:
+        name: hashicorp/tap
+
+    - name: Install command-line tools
+      community.general.homebrew:
+        name: "{{ brew_packages }}"
+        state: present
+
+    - name: Check whether Colima is running
+      ansible.builtin.command: colima status
+      register: colima_status
+      failed_when: false
+      changed_when: false
+
+    - name: Start Colima with Kubernetes
+      ansible.builtin.command: colima start --cpu 2 --memory 6 --kubernetes
+      when: colima_status.rc != 0
+
+    - name: Clone the project
+      ansible.builtin.git:
+        repo: "{{ repo_url }}"
+        dest: "{{ project_dir }}"
+        update: false
